@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reminder Tugas</title>
+
+<style>
+body {
+  background: #0f0f0f;
+  display: flex;
+  justify-content: center;
+  font-family: 'Segoe UI';
+}
+
+.phone {
+  width: 360px;
+  background: #1c1c1e;
+  border-radius: 20px;
+  padding: 15px;
+  color: white;
+}
+
+.header {
+  text-align: center;
+  padding: 10px;
+  background: linear-gradient(45deg,#4CAF50,#2ecc71);
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
+
+/* STAT */
+.stats {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.stat-box {
+  flex: 1;
+  background: #2c2c2e;
+  padding: 10px;
+  border-radius: 10px;
+  text-align: center;
+}
+
+.screen { display: none; }
+.screen.active { display: block; }
+
+button {
+  width: 100%;
+  margin: 6px 0;
+  padding: 12px;
+  border-radius: 10px;
+  border: none;
+  background: #4CAF50;
+  color: white;
+}
+
+input, textarea {
+  width: 100%;
+  margin: 6px 0;
+  padding: 10px;
+  border-radius: 8px;
+  border: none;
+  background: #2c2c2e;
+  color: white;
+}
+
+.card {
+  background: #2c2c2e;
+  padding: 12px;
+  border-radius: 12px;
+  margin: 8px 0;
+}
+
+.btn-hapus {
+  background: red;
+  margin-top: 5px;
+}
+</style>
+<link rel="manifest" href="manifest.json">
+</head>
+<body>
+
+<div class="phone">
+
+<div class="header"><h2>Reminder Tugas</h2></div>
+
+<!-- HOME -->
+<div id="home" class="screen active">
+
+  <!-- STATISTIK -->
+  <div class="stats">
+    <div class="stat-box">
+      <h3 id="totalTugas">0</h3>
+      <p>Total</p>
+    </div>
+    <div class="stat-box">
+      <h3 id="totalUG">0</h3>
+      <p>UG</p>
+    </div>
+    <div class="stat-box">
+      <h3 id="totalNon">0</h3>
+      <p>Non UG</p>
+    </div>
+  </div>
+
+  <button onclick="go('ug')">📚 Tugas UG</button>
+  <button onclick="go('non')">📝 Tugas Non UG</button>
+  <button onclick="go('cek')">⏰ Cek UG V-Class</button>
+</div>
+
+<!-- UG -->
+<div id="ug" class="screen">
+  <h3>Tugas UG</h3>
+  <div id="listUG"></div>
+  <button onclick="go('formUG')">➕ Tambah</button>
+  <button onclick="go('home')">⬅</button>
+</div>
+
+<!-- NON -->
+<div id="non" class="screen">
+  <h3>Tugas Non UG</h3>
+  <div id="listNon"></div>
+  <button onclick="go('formNon')">➕ Tambah</button>
+  <button onclick="go('home')">⬅</button>
+</div>
+
+<!-- FORM UG -->
+<div id="formUG" class="screen">
+  <h3>Input Tugas UG</h3>
+  <input id="namaUG" placeholder="Nama Matkul">
+  <textarea id="catUG" placeholder="Catatan"></textarea>
+
+  <label>Deadline</label>
+  <input type="date" id="tglUG">
+  <input type="time" id="jamUG">
+
+  <label>Ingatkan Pada</label>
+  <input type="date" id="ingatUG">
+  <input type="time" id="jamIngatUG">
+
+  <button onclick="simpanUG()">Simpan</button>
+</div>
+
+<!-- FORM NON -->
+<div id="formNon" class="screen">
+  <h3>Input Tugas Non UG</h3>
+  <input id="namaNon" placeholder="Nama Tugas">
+  <textarea id="catNon"></textarea>
+
+  <label>Deadline</label>
+  <input type="date" id="tglNon">
+  <input type="time" id="jamNon">
+
+  <label>Ingatkan Pada</label>
+  <input type="date" id="ingatNon">
+  <input type="time" id="jamIngatNon">
+
+  <button onclick="simpanNon()">Simpan</button>
+</div>
+
+<!-- DETAIL -->
+<div id="detail" class="screen">
+  <h3>Detail</h3>
+  <div id="detailIsi" class="card"></div>
+  <button onclick="hapus()">🗑 Hapus</button>
+  <button onclick="go('home')">⬅</button>
+</div>
+
+<!-- CEK UG -->
+<div id="cek" class="screen">
+  <h3>Pengingat Cek UG</h3>
+  <input type="date" id="tglCek">
+  <input type="time" id="jamCek">
+  <button onclick="simpanCek()">Simpan</button>
+
+  <div id="listCek"></div>
+  <button onclick="go('home')">⬅</button>
+</div>
+
+</div>
+
+<script>
+let UG = JSON.parse(localStorage.getItem("UG")) || [];
+let NON = JSON.parse(localStorage.getItem("NON")) || [];
+let CEK = JSON.parse(localStorage.getItem("CEK")) || [];
+
+let tipeAktif, indexAktif;
+
+// NAVIGASI
+function go(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  tampil();
+}
+
+// NOTIFIKASI
+function notif(waktu,pesan){
+  if(window.Android){
+    Android.setAlarm(new Date(waktu).getTime(), pesan);
+  }
+}
+
+// SIMPAN UG
+function simpanUG(){
+  let d={
+    nama:namaUG.value,
+    cat:catUG.value,
+    deadline:tglUG.value+" "+jamUG.value,
+    ingat:ingatUG.value+" "+jamIngatUG.value
+  };
+  UG.push(d);
+  localStorage.setItem("UG",JSON.stringify(UG));
+  notif(d.ingat,"Tugas UG: "+d.nama);
+  go("ug");
+}
+
+// SIMPAN NON
+function simpanNon(){
+  let d={
+    nama:namaNon.value,
+    cat:catNon.value,
+    deadline:tglNon.value+" "+jamNon.value,
+    ingat:ingatNon.value+" "+jamIngatNon.value
+  };
+  NON.push(d);
+  localStorage.setItem("NON",JSON.stringify(NON));
+  notif(d.ingat,"Tugas: "+d.nama);
+  go("non");
+}
+
+// SIMPAN CEK
+function simpanCek(){
+  let waktu=tglCek.value+" "+jamCek.value;
+  CEK.push(waktu);
+  localStorage.setItem("CEK",JSON.stringify(CEK));
+  notif(waktu,"Cek UG V-Class sekarang!");
+  tampil();
+}
+
+// HAPUS CEK
+function hapusCek(i){
+  CEK.splice(i,1);
+  localStorage.setItem("CEK",JSON.stringify(CEK));
+  tampil();
+}
+
+// TAMPIL
+function tampil(){
+  listUG.innerHTML="";
+  listNon.innerHTML="";
+  listCek.innerHTML="";
+
+  UG.forEach((d,i)=>{
+    listUG.innerHTML+=`<div class="card" onclick="detail('UG',${i})"><b>${d.nama}</b><br>${d.deadline}</div>`;
+  });
+
+  NON.forEach((d,i)=>{
+    listNon.innerHTML+=`<div class="card" onclick="detail('NON',${i})"><b>${d.nama}</b><br>${d.deadline}</div>`;
+  });
+
+  CEK.forEach((d,i)=>{
+    listCek.innerHTML+=`
+      <div class="card">
+        ⏰ ${d}
+        <button class="btn-hapus" onclick="hapusCek(${i})">Hapus</button>
+      </div>`;
+  });
+
+  // STATISTIK
+  totalUG.innerText = UG.length;
+  totalNon.innerText = NON.length;
+  totalTugas.innerText = UG.length + NON.length;
+}
+
+// DETAIL
+function detail(t,i){
+  tipeAktif=t;
+  indexAktif=i;
+  let d=t=="UG"?UG[i]:NON[i];
+
+  detailIsi.innerHTML=`
+    <b>${d.nama}</b><br>
+    ${d.cat}<br>
+    Deadline: ${d.deadline}<br>
+    Ingatkan: ${d.ingat}
+  `;
+  go("detail");
+}
+
+// HAPUS
+function hapus(){
+  if(tipeAktif=="UG"){
+    UG.splice(indexAktif,1);
+    localStorage.setItem("UG",JSON.stringify(UG));
+  } else {
+    NON.splice(indexAktif,1);
+    localStorage.setItem("NON",JSON.stringify(NON));
+  }
+  go("home");
+}
+
+tampil();
+</script>
+
+</body>
+</html>
